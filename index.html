@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="hr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Token UI</title>
+
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Web3.js -->
+  <script src="https://cdn.jsdelivr.net/npm/web3@1.9.0/dist/web3.min.js"></script>
+</head>
+
+<body class="bg-light">
+
+  <div class="container py-5">
+    <h1 class="mb-4 text-center">Simple Token UI</h1>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Informacije o tokenu</h5>
+        <p><strong>Vlasnički account:</strong> <span id="account">N/A</span></p>
+        <p><strong>Ime tokena:</strong> <span id="tokenName">N/A</span></p>
+        <p><strong>Simbol tokena:</strong> <span id="tokenSymbol">N/A</span></p>
+        <!-- <p><strong>Total Supply:</strong> <span id="totalSupply">0</span></p> -->
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Provjera balansa</h5>
+        <div class="input-group mb-2">
+          <input type="text" id="address" class="form-control" placeholder="Unesite adresu">
+          <button class="btn btn-primary" onclick="getBalance()">Provjeri balance</button>
+        </div>
+        <p>Balance: <span id="balance">0</span></p>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Transfer tokena</h5>
+        <div class="input-group mb-2">
+          <input type="text" id="to" class="form-control" placeholder="Prima adresa">
+          <input type="number" id="amount" class="form-control" placeholder="Iznos">
+          <button class="btn btn-success" onclick="transfer()">Transfer</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h5 class="card-title text-danger">Mint (samo vlasnik)</h5>
+        <div class="input-group mb-2">
+          <input type="number" id="mintAmount" class="form-control" placeholder="Iznos">
+          <button class="btn btn-warning" onclick="mint()">Mint</button>
+        </div>
+
+        <h5 class="card-title text-danger mt-3">Burn (samo vlasnik)</h5>
+        <div class="input-group mb-2">
+          <input type="number" id="burnAmount" class="form-control" placeholder="Iznos">
+          <button class="btn btn-danger" onclick="burn()">Burn</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+
+    const contractAddress = "0x204045AF047477a374F9dF08f4481fccBDc806Cc";
+
+    const contractABI = [
+      {
+        "inputs": [
+          {
+            "internalType": "string",
+            "name": "_name",
+            "type": "string"
+          },
+          {
+            "internalType": "string",
+            "name": "_symbol",
+            "type": "string"
+          },
+          {
+            "internalType": "uint256",
+            "name": "_initialSupply",
+            "type": "uint256"
+          }
+        ],
+        "stateMutability": "nonpayable",
+        "type": "constructor"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "from",
+            "type": "address"
+          },
+          {
+            "indexed": false,
+            "internalType": "uint256",
+            "name": "value",
+            "type": "uint256"
+          }
+        ],
+        "name": "Burn",
+        "type": "event"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "to",
+            "type": "address"
+          },
+          {
+            "indexed": false,
+            "internalType": "uint256",
+            "name": "value",
+            "type": "uint256"
+          }
+        ],
+        "name": "Mint",
+        "type": "event"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "from",
+            "type": "address"
+          },
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "to",
+            "type": "address"
+          },
+          {
+            "indexed": false,
+            "internalType": "uint256",
+            "name": "value",
+            "type": "uint256"
+          }
+        ],
+        "name": "Transfer",
+        "type": "event"
+      },
+      {
+        "inputs": [],
+        "name": "decimals",
+        "outputs": [
+          {
+            "internalType": "uint8",
+            "name": "",
+            "type": "uint8"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function",
+        "constant": true
+      },
+      {
+        "inputs": [],
+        "name": "name",
+        "outputs": [
+          {
+            "internalType": "string",
+            "name": "",
+            "type": "string"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function",
+        "constant": true
+      },
+      {
+        "inputs": [],
+        "name": "owner",
+        "outputs": [
+          {
+            "internalType": "address",
+            "name": "",
+            "type": "address"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function",
+        "constant": true
+      },
+      {
+        "inputs": [],
+        "name": "symbol",
+        "outputs": [
+          {
+            "internalType": "string",
+            "name": "",
+            "type": "string"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function",
+        "constant": true
+      },
+      {
+        "inputs": [],
+        "name": "totalSupply",
+        "outputs": [
+          {
+            "internalType": "uint256",
+            "name": "",
+            "type": "uint256"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function",
+        "constant": true
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "account",
+            "type": "address"
+          }
+        ],
+        "name": "balanceOf",
+        "outputs": [
+          {
+            "internalType": "uint256",
+            "name": "",
+            "type": "uint256"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function",
+        "constant": true
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "to",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "amount",
+            "type": "uint256"
+          }
+        ],
+        "name": "transfer",
+        "outputs": [
+          {
+            "internalType": "bool",
+            "name": "",
+            "type": "bool"
+          }
+        ],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "to",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "amount",
+            "type": "uint256"
+          }
+        ],
+        "name": "mint",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "uint256",
+            "name": "amount",
+            "type": "uint256"
+          }
+        ],
+        "name": "burn",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      }
+    ];
+
+    let web3;
+    let tokenContract;
+    let accounts;
+
+    async function init() {
+      web3 = new Web3("http://127.0.0.1:7545");
+      accounts = await web3.eth.getAccounts();
+
+      // Prvi account - vlasnik
+      document.getElementById("account").innerText = accounts[0];
+
+      // Spajanje na ugovor
+      tokenContract = new web3.eth.Contract(contractABI, contractAddress);
+
+      // Dohvati ime, simbol i totalSupply
+      const name = await tokenContract.methods.name().call();
+      const symbol = await tokenContract.methods.symbol().call();
+      const supply = await tokenContract.methods.totalSupply().call();
+
+      document.getElementById("tokenName").innerText = name;
+      document.getElementById("tokenSymbol").innerText = symbol;
+      document.getElementById("totalSupply").innerText = supply;
+    }
+
+    async function getBalance() {
+      try {
+        const addr = document.getElementById("address").value;
+        const bal = await tokenContract.methods.balanceOf(addr).call();
+        document.getElementById("balance").innerText = bal;
+      } catch (err) {
+        alert("Greška: Unesi validnu adresu iz Ganache!");
+        console.error(err);
+      }
+    }
+
+    async function transfer() {
+      const to = document.getElementById("to").value;
+      const amount = document.getElementById("amount").value;
+      try {
+        await tokenContract.methods.transfer(to, amount).send({ from: accounts[0] });
+        alert("Transfer uspješan!"); updateTotalSupply();
+      }
+      catch (err) {
+        alert("Transfer nije uspio!");
+        console.error(err);
+      }
+    }
+
+    async function mint() {
+      const amount = document.getElementById("mintAmount").value;
+      const to = accounts[0]; // mint ide vlasniku
+      await tokenContract.methods.mint(to, amount).send({ from: accounts[0] });
+      alert("Mint uspješan!");
+      updateTotalSupply();
+    }
+
+    async function burn() {
+      const amount = document.getElementById("burnAmount").value;
+      try {
+        await tokenContract.methods.burn(amount).send({ from: accounts[0] });
+        alert("Burn uspješan!");
+        updateTotalSupply();
+      } catch (err) {
+        alert("Burn nije uspio!");
+        console.error(err);
+      }
+    }
+
+    async function updateTotalSupply() {
+      const supply = await tokenContract.methods.totalSupply().call();
+      document.getElementById("totalSupply").innerText = supply;
+    }
+
+    window.addEventListener('load', init);
+  </script>
+
+</body>
+
+</html>
